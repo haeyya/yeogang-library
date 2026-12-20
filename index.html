@@ -36,9 +36,9 @@ body{height:100vh;background:var(--bg);color:var(--ink);font-family:var(--font),
 .foot{grid-column:1/-1;display:flex;gap:1.2rem;align-items:stretch;min-height:0}
 .ticker div{white-space:pre-wrap;line-height:1.4}
 .ticker{flex:1;background:var(--panel);border-radius:1.4rem;padding:1rem 2rem;font-size:2.2rem;display:flex;align-items:center}
-#yt{width:26vw;aspect-ratio:16/9;border-radius:1.2rem;overflow:hidden;background:#000;display:none}
-#yt.has{display:block}
-#yt iframe{width:100%;height:100%;border:0}
+#links{display:flex;gap:1rem;flex-wrap:wrap;align-items:stretch;justify-content:flex-end}
+#links a{display:flex;align-items:center;background:var(--accent);color:var(--bg);font-size:2.2rem;font-weight:700;padding:.8rem 2rem;border-radius:1.4rem;text-decoration:none;box-shadow:0 .3rem .8rem rgba(0,0,0,.25)}
+#links a:active{transform:scale(.96)}
 #gear,#fs{position:fixed;top:.6rem;width:3.4rem;height:3.4rem;border-radius:50%;border:0;background:var(--accent);color:var(--bg);font-size:1.8rem;opacity:.2;cursor:pointer}
 #gear{right:.6rem}#fs{right:4.4rem}
 #gear:hover,#gear:focus,#fs:hover,#fs:focus{opacity:1}
@@ -67,7 +67,7 @@ body{height:100vh;background:var(--bg);color:var(--ink);font-family:var(--font),
   </section>
   <div class="foot">
     <div class="ticker" id="ticker"></div>
-    <div id="yt"></div>
+    <div id="links"></div>
   </div>
 </div>
 
@@ -101,10 +101,9 @@ body{height:100vh;background:var(--bg);color:var(--ink);font-family:var(--font),
   <textarea id="slidesTxt"></textarea>
   <h3>하단 안내 문구</h3>
   <input type="text" id="tickerTxt">
-  <h3>유튜브</h3>
-  <p class="hint">재생목록 또는 영상 주소를 붙여 넣고 입력칸 밖을 클릭하세요. 처음 한 번은 영상 재생 버튼을 눌러야 소리가 나요.</p>
-  <input type="text" id="yt_in" placeholder="https://www.youtube.com/playlist?list=...">
-  <label>플레이어 크기 <input type="range" id="ytw" min="12" max="50" step="1"></label>
+  <h3>바로가기 링크</h3>
+  <p class="hint">화면 아래에 버튼으로 나와요. 한 줄에 하나씩: <b>버튼이름|주소</b><br>예) 유튜브|https://www.youtube.com<br>예) 도서관 홈페이지|https://example.com</p>
+  <textarea id="linksTxt" style="height:110px" placeholder="유튜브|https://www.youtube.com"></textarea>
   <h3>저장하기</h3>
   <p class="hint">여기서 바꾼 내용은 미리보기예요. 칠판에 반영하려면 아래 버튼으로 복사해서 GitHub의 <b>config.json</b>에 붙여 넣고 저장(Commit)하세요. 1분 안에 칠판이 알아서 바뀌어요.</p>
   <button class="p" id="copy">config.json 내용 복사</button>
@@ -125,7 +124,7 @@ const PRESETS={
  '원목 서재':{bg:'#4a3424',panel:'#624632',ink:'#fbf1e2',accent:'#e9b44c',face:'#fdf6e9',faceInk:'#3a2718'},
  '고대비 흑백':{bg:'#000000',panel:'#1a1a1a',ink:'#ffffff',accent:'#ffe600',face:'#ffffff',faceInk:'#000000'}
 };
-const D=Object.assign({font:'Gowun Dodum',scale:1.6,flip:'0',mins:'1',interval:'8',pin:'',pinOn:'0',yt:'',ytw:26,
+const D=Object.assign({font:'Gowun Dodum',scale:1.6,flip:'0',mins:'1',interval:'8',pin:'',pinOn:'0',links:'',
  ticker:'조용히 책을 읽는 도서관이에요. 책은 3주 동안 빌릴 수 있어요.',
  slides:'신간|신간 도서 제목 예시|여기에 책 소개를 두세 줄로 적어 주세요.\n행사|독서의 달 행사|11월 한 달 동안 독서 퀴즈와 책갈피 만들기를 해요.\n안내|도서 반납 안내|빌린 책은 기한 안에 반납함에 넣어 주세요.'},PRESETS['숲속 칠판']);
 let S=Object.assign({},D);
@@ -196,15 +195,16 @@ function show(){
  idx%=ss.length;ss.forEach((e,i)=>e.classList.toggle('on',i==idx));dd.forEach((e,i)=>e.classList.toggle('on',i==idx));
 }
 
-/* 유튜브 */
-let curYt=null;
-function buildYt(){
- const box=$('yt');if(curYt===S.yt)return;curYt=S.yt;box.innerHTML='';
- let list=(S.yt.match(/[?&]list=([\w-]+)/)||[])[1],vid=(S.yt.match(/(?:v=|youtu\.be\/)([\w-]{11})/)||[])[1],src='';
- if(list)src=`https://www.youtube.com/embed/${vid||'videoseries'}?list=${list}&loop=1&rel=0`;
- else if(vid)src=`https://www.youtube.com/embed/${vid}?loop=1&playlist=${vid}&rel=0`;
- box.classList.toggle('has',!!src);
- if(src){const f=document.createElement('iframe');f.referrerPolicy='strict-origin-when-cross-origin';f.src=src;f.allow='autoplay; encrypted-media; fullscreen';f.title='음악';box.appendChild(f)}
+/* 바로가기 링크 */
+function buildLinks(){
+ const box=$('links');box.innerHTML='';
+ S.links.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{
+  const i=l.indexOf('|');if(i<1)return;
+  const name=l.slice(0,i).trim();let url=l.slice(i+1).trim();
+  if(!url)return;if(!/^https?:\/\//i.test(url))url='https://'+url;
+  const a=document.createElement('a');a.textContent=name;a.href=url;a.target='_blank';a.rel='noopener';box.appendChild(a);
+ });
+ box.style.display=box.children.length?'flex':'none';
 }
 
 /* 적용 */
@@ -214,7 +214,7 @@ function apply(){
  r.setProperty('--font',`'${S.font}'`);r.setProperty('--scale',S.scale);
  $('wrap').classList.toggle('flip',S.flip=='1');
  {const tk=$('ticker');tk.innerHTML='';const dv=document.createElement('div');br(dv,S.ticker);tk.appendChild(dv)}$('ticker').style.display=S.ticker?'flex':'none';
- $('yt').style.width=S.ytw+'vw';
+ buildLinks();
  buildFace();tick();
 }
 
@@ -225,16 +225,15 @@ const colorIds=['bg','panel','ink','accent','face','faceInk'];
 function fill(){
  colorIds.forEach(k=>$(k).value=S[k]);
  $('font').value=S.font;$('scale').value=S.scale;$('flip').value=S.flip;$('mins').value=S.mins;
- $('interval').value=S.interval;$('slidesTxt').value=S.slides;$('tickerTxt').value=S.ticker;$('yt_in').value=S.yt;$('ytw').value=S.ytw;$('pin').value=S.pin;$('pinOn').value=S.pinOn;
+ $('interval').value=S.interval;$('slidesTxt').value=S.slides;$('tickerTxt').value=S.ticker;$('linksTxt').value=S.links;$('pin').value=S.pin;$('pinOn').value=S.pinOn;
 }
 colorIds.concat(['font','scale','flip','mins']).forEach(k=>$(k).addEventListener('input',e=>{S[k]=e.target.value;save();apply()}));
-$('ytw').addEventListener('input',e=>{S.ytw=e.target.value;save();apply()});
 $('tickerTxt').addEventListener('input',e=>{S.ticker=e.target.value;save();apply()});
 $('pinOn').addEventListener('input',e=>{S.pinOn=e.target.value;buildSlides()});
 $('pin').addEventListener('change',e=>{S.pin=e.target.value;buildSlides()});
 $('interval').addEventListener('change',e=>{S.interval=e.target.value;save();buildSlides()});
 $('slidesTxt').addEventListener('change',e=>{S.slides=e.target.value;save();buildSlides()});
-$('yt_in').addEventListener('change',e=>{S.yt=e.target.value.trim();save();buildYt()});
+$('linksTxt').addEventListener('input',e=>{S.links=e.target.value;buildLinks()});
 $('copy').onclick=()=>{
  const txt=JSON.stringify(S,null,2),o=$('out');
  const ok=()=>{$('copy').textContent='복사됐어요!';setTimeout(()=>$('copy').textContent='config.json 내용 복사',2000)};
@@ -260,10 +259,10 @@ function loadRemote(force){
  fetch('config.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(c=>{
   const str=JSON.stringify(c);
   if(!force&&str===lastCfg)return;
-  lastCfg=str;S=Object.assign({},D,c);fill();apply();buildSlides();buildYt();
+  lastCfg=str;S=Object.assign({},D,c);delete S.yt;delete S.ytw;fill();apply();buildSlides();
  }).catch(()=>{});
 }
-fill();apply();buildSlides();buildYt();setInterval(tick,500);
+fill();apply();buildSlides();setInterval(tick,500);
 loadRemote(true);setInterval(loadRemote,60000);
 sync();setInterval(sync,3600000);
 </script>
